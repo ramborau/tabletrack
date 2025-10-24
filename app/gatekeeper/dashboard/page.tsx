@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { getBookingByNumber, updateBookingStatus, assignTableToBooking } from "@/lib/actions/bookings";
 import { getAllTables } from "@/lib/actions/tables";
-import { Scan, CheckCircle, AlertCircle, Users, Calendar, Ticket } from "lucide-react";
+import { Scan, CheckCircle, AlertCircle, Users, Calendar, Ticket, Camera, Keyboard } from "lucide-react";
 import { format } from "date-fns";
 import { BookingStatus, TableStatus } from "@prisma/client";
 import { Input } from "@/components/ui/input";
-import { useEffect } from "react";
+import { QrScanner } from "@/components/QrScanner";
+import { cn } from "@/lib/utils";
 
 type BookingData = {
   id: string;
@@ -34,6 +35,7 @@ type BookingData = {
 };
 
 export default function GatekeeperDashboardPage() {
+  const [scanMode, setScanMode] = useState<"camera" | "manual">("camera");
   const [qrInput, setQrInput] = useState("");
   const [isScanning, setIsScanning] = useState(false);
   const [booking, setBooking] = useState<BookingData | null>(null);
@@ -52,8 +54,10 @@ export default function GatekeeperDashboardPage() {
     }
   }
 
-  async function handleScan() {
-    if (!qrInput.trim()) {
+  async function handleScan(input?: string) {
+    const scanInput = input || qrInput.trim();
+
+    if (!scanInput) {
       setError("Please enter a booking number or scan QR code");
       return;
     }
@@ -65,9 +69,9 @@ export default function GatekeeperDashboardPage() {
 
     try {
       // Try to parse as JSON (from QR code)
-      let bookingNumber = qrInput.trim();
+      let bookingNumber = scanInput;
       try {
-        const qrData = JSON.parse(qrInput);
+        const qrData = JSON.parse(scanInput);
         if (qrData.bookingNumber) {
           bookingNumber = qrData.bookingNumber;
         }
@@ -79,6 +83,7 @@ export default function GatekeeperDashboardPage() {
 
       if (result.success && result.booking) {
         setBooking(result.booking as any);
+        setSuccess("Booking found successfully!");
       } else {
         setError(result.error || "Booking not found");
       }
@@ -130,33 +135,77 @@ export default function GatekeeperDashboardPage() {
       {/* Scanner */}
       <div className="rounded-xl border border-golden/30 bg-dark-surface p-8">
         <div className="mx-auto max-w-2xl">
-          <div className="mb-6 flex justify-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-golden/10">
-              <Scan className="h-12 w-12 text-golden" />
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <Input
-                type="text"
-                placeholder="Scan QR code or enter booking number (e.g., NOEL-...)"
-                value={qrInput}
-                onChange={(e) => setQrInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleScan()}
-                className="h-14 bg-dark-bg border-golden text-center text-lg"
-                disabled={isScanning}
-              />
-            </div>
+          {/* Mode Tabs */}
+          <div className="mb-6 flex gap-4 rounded-lg border border-golden/20 bg-dark-bg p-2">
+            <button
+              onClick={() => setScanMode("camera")}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-3 font-medium transition-all",
+                scanMode === "camera"
+                  ? "bg-golden text-dark-bg"
+                  : "text-muted-foreground hover:bg-golden/10 hover:text-golden"
+              )}
+            >
+              <Camera className="h-5 w-5" />
+              Camera Scan
+            </button>
 
             <button
-              onClick={handleScan}
-              disabled={isScanning || !qrInput.trim()}
-              className="w-full rounded-full bg-golden py-4 font-bold text-dark-bg transition-all hover:bg-golden-dark active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => setScanMode("manual")}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-3 font-medium transition-all",
+                scanMode === "manual"
+                  ? "bg-golden text-dark-bg"
+                  : "text-muted-foreground hover:bg-golden/10 hover:text-golden"
+              )}
             >
-              {isScanning ? "Scanning..." : "Scan Booking"}
+              <Keyboard className="h-5 w-5" />
+              Manual Entry
             </button>
           </div>
+
+          {/* Camera Scanner */}
+          {scanMode === "camera" ? (
+            <div className="space-y-4">
+              <QrScanner
+                onScan={(decodedText) => {
+                  handleScan(decodedText);
+                }}
+                onError={(err) => {
+                  setError(err);
+                }}
+              />
+            </div>
+          ) : (
+            /* Manual Input */
+            <div className="space-y-4">
+              <div className="mb-6 flex justify-center">
+                <div className="flex h-24 w-24 items-center justify-center rounded-full bg-golden/10">
+                  <Scan className="h-12 w-12 text-golden" />
+                </div>
+              </div>
+
+              <div>
+                <Input
+                  type="text"
+                  placeholder="Enter booking number (e.g., NOEL-...)"
+                  value={qrInput}
+                  onChange={(e) => setQrInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleScan()}
+                  className="h-14 bg-dark-bg border-golden text-center text-lg"
+                  disabled={isScanning}
+                />
+              </div>
+
+              <button
+                onClick={() => handleScan()}
+                disabled={isScanning || !qrInput.trim()}
+                className="w-full rounded-full bg-golden py-4 font-bold text-dark-bg transition-all hover:bg-golden-dark active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isScanning ? "Searching..." : "Find Booking"}
+              </button>
+            </div>
+          )}
 
           {/* Error */}
           {error && (

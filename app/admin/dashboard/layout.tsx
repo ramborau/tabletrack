@@ -13,6 +13,7 @@ import {
   Menu,
   X,
   UtensilsCrossed,
+  UserCog,
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ const navigation = [
   { name: "Events", href: "/admin/dashboard/events", icon: Calendar },
   { name: "Bookings", href: "/admin/dashboard/bookings", icon: Ticket },
   { name: "Tables", href: "/admin/dashboard/tables", icon: Utensils },
+  { name: "Assignments", href: "/admin/dashboard/assignments", icon: UserCog },
   { name: "Menu", href: "/admin/dashboard/menu", icon: UtensilsCrossed },
   { name: "Staff", href: "/admin/dashboard/staff", icon: Users },
 ];

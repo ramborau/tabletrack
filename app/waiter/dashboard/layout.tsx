@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
-import { Users, Utensils, LogOut, Menu, X } from "lucide-react";
+import { Users, Utensils, LogOut, Menu, X, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 const navigation = [
   { name: "My Tables", href: "/waiter/dashboard", icon: Utensils },
+  { name: "Take Orders", href: "/waiter/dashboard/orders", icon: UtensilsCrossed },
 ];
 
 export default function WaiterDashboardLayout({

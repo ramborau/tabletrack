@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { BookingStatus } from "@prisma/client";
 import { createHmac } from "crypto";
+import { triggerWebhook } from "./webhooks";
 
 type CreateBookingInput = {
   eventId: string;
@@ -121,6 +122,23 @@ export async function createBooking(input: CreateBookingInput) {
         balanceAfter: input.totalCover,
         createdByName: input.guestName,
       },
+    });
+
+    // Trigger webhook: booking_created
+    const magicLinkUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://noelclub.com'}/track/${magicLinkToken}`;
+    await triggerWebhook("booking_created", {
+      bookingNumber: booking.bookingNumber,
+      guestName: input.guestName,
+      guestPhone: input.guestPhone,
+      guestEmail: input.guestEmail,
+      eventName: input.eventName,
+      eventDate: input.eventDate.toISOString().split('T')[0],
+      eventTime: input.eventTime.toISOString().split('T')[1].substring(0, 5),
+      ticketType: input.ticketType,
+      ticketQuantity: input.ticketQuantity,
+      partySize: input.partySize,
+      totalCover: input.totalCover,
+      magicLinkUrl,
     });
 
     return {
@@ -289,13 +307,34 @@ export async function updateBookingStatus(id: string, status: BookingStatus) {
 
 export async function assignTableToBooking(bookingId: string, tableId: string) {
   try {
+    // Get table and waiter assignment info
+    const table = await db.table.findUnique({
+      where: { id: tableId },
+      include: {
+        waiterAssignment: true,
+      },
+    });
+
     const booking = await db.booking.update({
       where: { id: bookingId },
       data: {
         tableId,
         status: BookingStatus.SEATED,
         seatedAt: new Date(),
+        assignedServer: table?.waiterAssignment?.waiterName || null,
       },
+      include: {
+        table: true,
+      },
+    });
+
+    // Trigger webhook: ticket_scanned
+    await triggerWebhook("ticket_scanned", {
+      bookingNumber: booking.bookingNumber,
+      guestName: booking.guestName,
+      tableNumber: booking.table?.number,
+      checkInTime: new Date().toISOString(),
+      assignedWaiter: booking.assignedServer,
     });
 
     return { success: true, booking };
